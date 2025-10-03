@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>คำนวณเงินเดือนสุดท้าย/เงินเดือนเฉลี่ย 60 เดือนสุดท้ายที่ต้องได้รับเมื่อเกษียณอายุ</title>
+  <style>
+    body { font-family: Tahoma, sans-serif; margin: 20px; }
+    label { display: block; margin-top: 10px; }
+    input { padding: 5px; width: 250px; }
+    .result { margin-top: 20px; padding: 10px; border: 1px solid #ccc; background: #f9f9f9; }
+  </style>
+</head>
+<body>
+  <h2>คำนวณเงินเดือนสุดท้าย/เงินเดือนเฉลี่ย 60 เดือนสุดท้ายที่ต้องได้รับเมื่อเกษียณอายุ</h2>
+
+  <label>บำนาญที่ต้องการรับ (บาท): 
+    <input type="number" id="b2" placeholder="เช่น 20000">
+  </label>
+
+  <label>วัน/เดือน/ปี เกิด (พ.ศ. หรือ ค.ศ.): 
+    <input type="text" id="e2" placeholder="เช่น 14/05/2536 หรือ 1993-05-14">
+  </label>
+
+  <label>วัน/เดือน/ปี ที่บรรจุ (พ.ศ. หรือ ค.ศ.): 
+    <input type="text" id="b3" placeholder="เช่น 03/02/2562 หรือ 2019-02-03">
+  </label>
+
+  <button onclick="calculate()">คำนวณ</button>
+
+  <div class="result" id="result"></div>
+
+<script>
+// ฟังก์ชัน parse วันที่ยืดหยุ่น
+function parseDateFlexible(s) {
+  if (!s) return null;
+  s = s.trim();
+  // ISO YYYY-MM-DD (จาก input type="date") → ค.ศ.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    const [y,m,d] = s.split('-').map(x=>parseInt(x,10));
+    return new Date(y, m-1, d);
+  }
+  // DD/MM/YYYY หรือ DD-MM-YYYY
+  const parts = s.split(/[-\/]/);
+  if (parts.length !== 3) return null;
+  let d = parseInt(parts[0],10), m = parseInt(parts[1],10), y = parseInt(parts[2],10);
+  // ถ้าปี >= 2400 ให้ถือเป็น พ.ศ. แล้วลบ 543
+  if (y >= 2400) y = y - 543;
+  return new Date(y, m-1, d);
+}
+
+// ฟังก์ชันหา DATEDIF แบบ Excel
+function datedif_parts(d1, d2) {
+  let y = d2.getFullYear() - d1.getFullYear();
+  let m = d2.getMonth() - d1.getMonth();
+  let d = d2.getDate() - d1.getDate();
+  if (d < 0) {
+    m -= 1;
+    let prevMonth = new Date(d2.getFullYear(), d2.getMonth(), 0);
+    d += prevMonth.getDate();
+  }
+  if (m < 0) {
+    y -= 1;
+    m += 12;
+  }
+  return {y, m, d};
+}
+
+function calculate() {
+  const pension = parseFloat(document.getElementById("b2").value);
+  const birth = parseDateFlexible(document.getElementById("e2").value);
+  const start = parseDateFlexible(document.getElementById("b3").value);
+
+  if (!pension || !birth || !start) {
+    document.getElementById("result").innerHTML = "กรุณากรอกข้อมูลให้ครบถ้วน";
+    return;
+  }
+
+  // อายุเมื่อรับราชการ (B4)
+  const diffStart = datedif_parts(birth, start);
+  const ageStart = Math.round((diffStart.y + diffStart.m/12 + diffStart.d/365)*100)/100;
+
+  // วันที่เกษียณอายุ (B7) — คำนวณจากวันเกิด + 60 ปี
+  const retireYear = birth.getFullYear() + 60 + ((birth.getMonth()+1 > 10 || (birth.getMonth()+1 === 10 && birth.getDate()>=2)) ? 1 : 0);
+  const retireDate = new Date(retireYear, 9, 1); // 1 ต.ค.
+
+  // อายุเมื่อออกจากราชการ (B5)
+  const ageEnd = (retireDate.getFullYear()) - (birth.getFullYear());
+
+  // เวลาราชการ (B6)
+  const service = Math.round((ageEnd - ageStart)*100)/100;
+
+  // เงินเดือนสุดท้าย/เฉลี่ย 60 เดือน 
+  const lastSalary = (pension*50)/service;
+document.getElementById("result").innerHTML = `
+  อายุเมื่อรับราชการ : ${ageStart} ปี<br>
+  วันที่เกษียณอายุ : ${retireDate.getDate()}/${retireDate.getMonth()+1}/${retireDate.getFullYear()+543}<br>
+  อายุเมื่อออกจากราชการ : ${ageEnd} ปี<br>
+  เวลาราชการ : ${service} ปี<br>
+  เงินเดือนสุดท้าย/เงินเดือนเฉลี่ย 60 เดือนสุดท้าย : ${lastSalary.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2})} บาท
+`;
+}
+</script>
+</body>
+</html>
